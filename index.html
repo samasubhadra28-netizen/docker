@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bus Ticket Booking</title>
+    <style>
+        body { 
+            font-family: system-ui, -apple-system, sans-serif; 
+            margin: 0; 
+            padding: 20px; 
+            background-color: #f4f4f9; 
+            color: #333;
+        }
+        .container { max-width: 600px; margin: 0 auto; }
+        .bus-card { 
+            background: white; 
+            padding: 15px; 
+            margin-bottom: 10px; 
+            border-radius: 8px; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1); 
+        }
+        .form-section { 
+            background: white; 
+            padding: 20px; 
+            border-radius: 8px; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1); 
+            margin-top: 20px;
+        }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input { 
+            width: 100%; 
+            padding: 10px; 
+            box-sizing: border-box; 
+            border: 1px solid #ccc; 
+            border-radius: 4px; 
+        }
+        button { 
+            width: 100%; 
+            padding: 10px; 
+            background: #007bff; 
+            color: white; 
+            border: none; 
+            border-radius: 4px; 
+            cursor: pointer; 
+            font-size: 16px; 
+            font-weight: bold;
+        }
+        button:hover { background: #0056b3; }
+        #message { margin-top: 15px; font-weight: bold; text-align: center; }
+        .success { color: #28a745; }
+        .error { color: #dc3545; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚌 Bus Ticket Booking</h1>
+        
+        <h2>Available Buses</h2>
+        <div id="buses-list">Loading buses...</div>
+
+        <div class="form-section">
+            <h2>Book a Ticket</h2>
+            <form id="booking-form">
+                <div class="form-group">
+                    <label for="busId">Bus ID:</label>
+                    <input type="number" id="busId" placeholder="e.g., 1" required>
+                </div>
+                <div class="form-group">
+                    <label for="seatNumber">Seat Number:</label>
+                    <input type="number" id="seatNumber" placeholder="e.g., 12" required>
+                </div>
+                <div class="form-group">
+                    <label for="passengerName">Passenger Name:</label>
+                    <input type="text" id="passengerName" placeholder="John Doe" required>
+                </div>
+                <button type="submit">Book Ticket</button>
+            </form>
+            <div id="message"></div>
+        </div>
+    </div>
+
+    <script>
+        // Fetch and display available buses
+        async function loadBuses() {
+            try {
+                const response = await fetch('/api/buses');
+                const buses = await response.json();
+                const container = document.getElementById('buses-list');
+                
+                if (buses.length === 0) {
+                    container.innerHTML = '<p>No buses available at the moment.</p>';
+                    return;
+                }
+
+                container.innerHTML = buses.map(bus => `
+                    <div class="bus-card">
+                        <strong>Bus ID ${bus.id}: ${bus.route}</strong><br>
+                        <small>Departure: ${new Date(bus.departure).toLocaleString()}</small><br>
+                        Price: $${bus.price} | Total Seats: ${bus.totalSeats}
+                    </div>
+                `).join('');
+            } catch (error) {
+                document.getElementById('buses-list').innerHTML = '<p class="error">Error loading buses. Is your Node server running?</p>';
+            }
+        }
+
+        // Handle the booking form submission
+        document.getElementById('booking-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const messageDiv = document.getElementById('message');
+            messageDiv.className = '';
+            messageDiv.innerText = 'Processing...';
+            
+            const payload = {
+                busId: parseInt(document.getElementById('busId').value),
+                seatNumber: parseInt(document.getElementById('seatNumber').value),
+                passengerName: document.getElementById('passengerName').value
+            };
+
+            try {
+                const response = await fetch('/api/bookings', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    messageDiv.className = 'success';
+                    messageDiv.innerText = `✅ ${data.message}! Your Booking ID is ${data.booking.bookingId}.`;
+                    document.getElementById('booking-form').reset();
+                } else {
+                    messageDiv.className = 'error';
+                    messageDiv.innerText = `❌ Error: ${data.error}`;
+                }
+            } catch (error) {
+                messageDiv.className = 'error';
+                messageDiv.innerText = '❌ Failed to connect to the server.';
+            }
+        });
+
+        // Initialize the page by loading the buses
+        loadBuses();
+    </script>
+</body>
+</html>
